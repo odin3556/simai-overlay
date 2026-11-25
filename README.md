@@ -1,4 +1,4 @@
-# 譜面重ね表示ツール v0.2（simai overlay）
+# 譜面重ね表示ツール v0.3 + レーダー（simai overlay）
 
 YouTube の譜面確認動画の上に透明な層を重ね、simai のノーツを動画と重ねて確かめる Chrome 拡張機能です。
 動画から simai の下書きを作ることもできます。
@@ -16,8 +16,9 @@ simai-overlay/
 │  │  ├─ simai/          simai を読む・拍を秒に直す
 │  │  ├─ geometry/       位置・センサーの区画・スライドの軌道・光り方
 │  │  ├─ detect/         動画のコマから見つける（円・最初のノーツ・重なり・スライド・タッチ・下書き）
+│  │  ├─ analyze.js      譜面の分析（タグとレーダー）
 │  │  └─ songdb.js       曲の情報（OTOGE DB）
-│  └─ ui/                ページに出す部分（層・パネル・円合わせ・音・YouTube 依存）
+│  └─ ui/                ページに出す部分（層・パネル・分析タブ・円合わせ・音・YouTube 依存）
 ├─ test/                 テスト（node --test）と fixtures/ の譜面
 ├─ tools/                開発用の道具（Docker で動かす）
 │  ├─ youtube-check.mjs  Docker の Chromium で YouTube 上の動作を撮る
@@ -30,6 +31,18 @@ simai-overlay/
 ```
 
 新しいファイルを足すときは、DOM を使わない計算なら `extension/lib/` の近い所、画面に出すものなら `extension/ui/` に置き、`extension/manifest.json` の `js` の並び（読み込む順）にも足します。
+
+## v0.3 で増えたこと（レーダー版）
+
+v0.2 とは別の拡張機能として読み込みます。両方を同時にオンにするとパネルが 2 つ出るので、試すほうだけオンにしてください。
+
+- パネルに「合わせる ①〜⑥」と「分析」のタブ。分析は ② で読み込んだ譜面に対して自動でかかる。
+- タグ: [maiノーツのタグ一覧](https://mai-notes.com) の 57 個を 6 つの分類で並べる。印は ● ルールで判定、◐ 目安（手の割り当ての見当などを使うので外れることがある）、✎ 手で付ける（おすすめの 3 つ。動画ごとに保存）。
+- レーダー: 物量・タップ・流し・回転・スライド・タッチ・リズムの 6 軸。物量以外は、その分類で当たったタグのノーツ数（1 分あたり、速いものは 1.5 倍）を 0〜100 にした値。軸を押すと、その分類のタグだけ一覧に出す。
+- 再生の帯: 1 秒ごとのノーツ数を種類ごと（タップ・ホールド・スライド・タッチ・BREAK）に色分けして積む。上に時間の目盛り、いまの場所に白い縦線と時刻、まだの所は少し暗い。押す・ドラッグでその秒へ動画が動く（④ の first が要る）。上の橙は混む所、下の線は選んだタグの場所。
+- 帯の下の操作: 譜面の最初へ・前の小節・再生 / 一時停止・次の小節・速さ（1 → 0.75 → 0.5）と、いまの「時刻 / 長さ・小節と拍」。
+- タグを押すと、当たった場所（小節:拍）・繰り返す・光らせる（重ね表示で点線の輪）・前・次。
+- 判定のしかたは `extension/lib/analyze.js`、テストは `test/analyze.test.js`。しきい値（「何秒以内」「何か所以上」）は見本の譜面 3 つで見当をつけただけで、maiノーツのタグとはまだ見比べていない。
 
 ## v0.2 で増えたこと
 
@@ -153,10 +166,11 @@ Docker の中の Chromium にこの拡張機能を読み込み、YouTube で動�
 | `extension/lib/detect/draft.js` | 動画から simai の下書き（線ごとに頭と胴を拾い、色で種類を見分け、BPM で拍に丸めて文字にする） |
 | `extension/lib/songdb.js` | 曲の情報（OTOGE DB）を探す・BPM の書き方を読む・動画のタイトルから曲と難易度を当てる |
 | `extension/lib/detect/circle-detect.js` | 円の自動検出（白い点を残し、細い輪になる中心と半径を探して、最小二乗で当てはめる） |
-| `extension/ui/panel.js`、`panel.css` | 操作パネル |
+| `extension/ui/panel.js`、`panel.css`、`analysis-panel.js` | 操作パネル |
 | `extension/lib/geometry/geometry.js` | 8 つの位置・タッチの位置・黒帯の計算 |
 | `extension/lib/geometry/flash.js` | 光らせる時間の幅、流れるノーツの位置、1 コマの長さの推定 |
 | `extension/lib/geometry/sensors.js` | タッチセンサーの 34 区画（A〜E）を範囲（多角形）で持つ |
+| `extension/lib/analyze.js` | 譜面の分析（maiノーツの 57 タグと 6 軸のレーダー） |
 | `extension/ui/sound.js` | アンサー音 |
 | `extension/lib/simai/parse.js` | simai を読み、ノーツ一覧と数にする |
 | `extension/lib/simai/timing.js` | 拍を秒に直す（BPM 変更に対応） |

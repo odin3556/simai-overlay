@@ -26,7 +26,8 @@
 
   class Panel {
     // actions: { jumpToNow(), setHud(on), searchSong(q), guessSong(), pickSong(i), pickChart(id), load(text), resetVideo(), autoCircle(), calibrate(), findFirst(), playCheck(), applyFix(), draft(bpm), useDraft(text), copyDraft(text), resetCircle(), setFirstNow(), nudge(n), setShow(on), setGuide(on), setTouch(area, v),
-    //            setFlow(on), setSpeed(v), setTouchSpeed(v), setSound(on), setVolume(v), setSoundOffset(ms), close() }
+    //            setFlow(on), setSpeed(v), setTouchSpeed(v), setSound(on), setVolume(v), setSoundOffset(ms), close(),
+    //            seekChart(t), setLoop(hit), setGlow(notes), setManualTags(ids) }（最後の 4 つは分析タブから）
     constructor(actions) {
       this.actions = actions;
       const a = actions;
@@ -82,7 +83,7 @@
       }
 
       this.header = el('div', { class: 'simai-p-head' }, [
-        el('span', { text: '譜面重ね表示 v0.2' }),
+        el('span', { text: '譜面重ね表示 v0.3 + レーダー' }),
         el('button', { class: 'simai-p-x', title: '閉じる', text: '×', onclick: () => a.close() }),
       ]);
 
@@ -121,9 +122,23 @@
 
       const step = (title) => el('div', { class: 'simai-p-step', text: title });
 
-      this.root = el('div', { class: 'simai-panel' }, [
-        el('div', { class: 'simai-p-top' }, [this.header, this.nowBar]),
-        el('div', { class: 'simai-p-body' }, [
+      // 分析タブ（analysis-panel.js）
+      this.analysis = new root.SimaiAnalysisPanel.AnalysisView({
+        seek: (t, lead) => a.seekChart(t, lead),
+        togglePlay: () => a.togglePlay(),
+        stepMeasure: (d) => a.stepMeasure(d),
+        setRate: (r) => a.setRate(r),
+        loop: (hit) => a.setLoop(hit),
+        glow: (notes) => a.setGlow(notes),
+        setManual: (ids) => a.setManualTags(ids),
+      });
+      this.tabButtons = {
+        main: el('button', { class: 'simai-p-tab simai-p-tab-on', text: '合わせる ①〜⑥', onclick: () => this.showTab('main') }),
+        analysis: el('button', { class: 'simai-p-tab', text: '分析', onclick: () => this.showTab('analysis') }),
+      };
+      this.tabs = el('div', { class: 'simai-p-tabs' }, [this.tabButtons.main, this.tabButtons.analysis]);
+
+      this.mainBody = el('div', { class: 'simai-p-body' }, [
           step('① 曲を探して選ぶ'),
           el('div', { class: 'simai-p-hint-static', text: 'OTOGE DB（非公式の曲データベース）から、BPM・難易度・ノーツの数を読みます。⑥ の下書きの BPM と見比べに使います' }),
           el('div', { class: 'simai-p-row' }, [
@@ -203,7 +218,12 @@
             touchRow,
             el('div', { class: 'simai-p-row' }, [el('span', { text: '1 コマ' }), this.fpsText]),
           ]),
-        ]),
+      ]);
+      this.analysis.root.hidden = true;
+      this.root = el('div', { class: 'simai-panel' }, [
+        el('div', { class: 'simai-p-top' }, [this.header, this.tabs, this.nowBar]),
+        this.mainBody,
+        this.analysis.root,
       ]);
 
       // パネルの中のキー操作を YouTube のショートカットに渡さない
@@ -211,6 +231,13 @@
         this.root.addEventListener(type, (ev) => ev.stopPropagation());
       }
       this.makeDraggable();
+    }
+
+    // tab: 'main'（合わせる）か 'analysis'（分析）
+    showTab(tab) {
+      this.mainBody.hidden = tab !== 'main';
+      this.analysis.root.hidden = tab !== 'analysis';
+      for (const [k, b] of Object.entries(this.tabButtons)) b.classList.toggle('simai-p-tab-on', k === tab);
     }
 
     makeDraggable() {

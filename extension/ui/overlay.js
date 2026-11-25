@@ -17,6 +17,7 @@
     guide: '#ff4fa3',
     ok: '#6be38a', // 重なりの確認: 重なった
     ng: '#ff4040', // 重なりの確認: 重ならなかった
+    glow: '#ef9f27', // 分析タブの「光らせる」
   };
   const MARK_SEC = 0.45; // ○ × を出しておく秒数
   const HUD_SIDE = 24; // 動画の左上に出す行で、いまの区切りの前後に出す文字の数
@@ -151,7 +152,33 @@
           if (ok != null) this.drawMark(c, e, ok, 1 - dt / MARK_SEC, ratios);
         }
       }
+      if (state.glow) this.drawGlow(c, state, ratios);
       if (state.hud) this.drawHud(state.hud);
+    }
+
+    // 分析タブの「光らせる」: 選んだタグに当たったノーツを、叩く位置で点線の輪で囲む。
+    // 叩く 0.5 秒前から 0.2 秒後まで。スライドは動いている間、終点を囲む
+    drawGlow(c, state, ratios) {
+      const ctx = this.ctx;
+      const seen = new Set();
+      ctx.save();
+      ctx.strokeStyle = COLORS.glow;
+      ctx.lineWidth = Math.max(2, c.r * 0.012);
+      ctx.setLineDash([c.r * 0.025, c.r * 0.02]);
+      for (const e of [...(state.events || []), ...(state.sliding || [])]) {
+        if (seen.has(e) || !state.glow.has(e)) continue;
+        seen.add(e);
+        let pt, from, to;
+        if (e.kind === 'slide') { pt = G.buttonPoint(c, e.end); from = e.slideStart; to = e.endTime; }
+        else if (e.kind === 'touch' || e.kind === 'touchHold') { pt = G.touchPoint(c, e.area, e.pos, ratios); from = e.time - 0.5; to = e.time + 0.2; }
+        else { pt = G.buttonPoint(c, e.pos); from = e.time - 0.5; to = e.time + 0.2; }
+        if (state.t < from || state.t > to) continue;
+        ctx.globalAlpha = state.t < e.time ? 0.5 + (0.5 * (state.t - from)) / Math.max(0.01, e.time - from) : 1;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, c.r * 0.11, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
     // 動画の左上に、いまの場所（再生時間・小節と拍・simai の行と、いまの区切り）を出す

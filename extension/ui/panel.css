@@ -218,3 +218,265 @@
   border-radius: 3px;
   padding: 0 1px;
 }
+
+/* ---- タブ（v0.3） ---- */
+.simai-p-tabs {
+  display: flex;
+  background: #202028;
+  border-bottom: 1px solid #444;
+  padding: 0 6px;
+}
+.simai-panel .simai-p-tab {
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: #999;
+  padding: 5px 12px;
+}
+.simai-panel .simai-p-tab:hover { background: none; color: #ddd; }
+.simai-panel .simai-p-tab-on { color: #fff; font-weight: bold; border-bottom-color: #ef9f27; }
+.simai-p-body[hidden] { display: none; }
+
+/* ---- 分析タブ ---- */
+.simai-a-info { color: #aaa; font-size: 11px; }
+.simai-a-top { display: flex; flex-direction: column; gap: 4px; }
+.simai-a-radar { width: 100%; height: auto; }
+.simai-a-radar .simai-a-grid { fill: none; stroke: #3a3a40; }
+.simai-a-radar .simai-a-shape { fill: rgba(239, 159, 39, 0.22); stroke: #ef9f27; stroke-width: 1.5; }
+.simai-a-radar .simai-a-axis { fill: #bbb; font-size: 11px; cursor: pointer; }
+.simai-a-radar .simai-a-axis:hover { fill: #fff; }
+.simai-a-radar .simai-a-on { fill: #fac775; font-weight: bold; }
+.simai-a-summary { display: flex; justify-content: space-around; text-align: center; }
+.simai-a-label { color: #aaa; font-size: 11px; }
+.simai-a-big { font-size: 20px; font-weight: bold; }
+.simai-a-mid { font-size: 15px; margin-bottom: 2px; }
+.simai-a-small { color: #888; font-size: 11px; }
+/* 再生の帯（1 秒ごとのノーツ数・いまの場所・操作） */
+.simai-a-player { margin: 6px 0 4px; padding: 6px 6px 4px; background: #111; border-radius: 6px; }
+.simai-a-track { position: relative; padding-top: 14px; cursor: pointer; touch-action: none; user-select: none; }
+.simai-a-ticks { position: absolute; left: 0; right: 0; top: 0; height: 13px; border-bottom: 1px solid #333; }
+.simai-a-tick { position: absolute; top: 0; transform: translateX(-50%); font-size: 10px; color: #888; white-space: nowrap; }
+.simai-a-tick::after { content: ''; position: absolute; left: 50%; top: 11px; width: 1px; height: 3px; background: #555; }
+.simai-a-density { width: 100%; height: 40px; display: block; }
+.simai-a-c-tap { fill: #f2c94c; background: #f2c94c; }
+.simai-a-c-hold { fill: #b98bf0; background: #b98bf0; }
+.simai-a-c-slide { fill: #3cc9b0; background: #3cc9b0; }
+.simai-a-c-touch { fill: #4a90e2; background: #4a90e2; }
+.simai-a-c-brk { fill: #f06292; background: #f06292; }
+.simai-a-c-peak { fill: #ef9f27; background: #ef9f27; }
+.simai-a-c-mark { fill: #85b7eb; background: #85b7eb; }
+.simai-a-rest-shade { fill: #111; opacity: 0.55; pointer-events: none; }
+.simai-a-density .simai-a-mark { fill: #85b7eb; }
+.simai-a-density .simai-a-mark.simai-a-on { fill: #fac775; }
+.simai-a-head { position: absolute; top: 0; bottom: 0; width: 0; pointer-events: none; }
+.simai-a-head::before { content: ''; position: absolute; left: -1px; top: 12px; bottom: 0; width: 2px; background: #fff; box-shadow: 0 0 3px #000; }
+.simai-a-head-t {
+  position: absolute; top: 0; transform: translateX(-50%); padding: 0 4px; border-radius: 3px;
+  background: #4a90e2; color: #fff; font-size: 10px; line-height: 13px; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.simai-a-plegend { display: flex; flex-wrap: wrap; gap: 2px 8px; margin: 3px 0 4px; font-size: 10px; color: #aaa; }
+.simai-a-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 3px; vertical-align: 0; }
+.simai-a-controls { display: flex; align-items: center; gap: 4px; }
+.simai-panel .simai-a-pbtn { min-width: 28px; height: 26px; padding: 0 6px; border-radius: 13px; font-size: 12px; line-height: 1; }
+.simai-panel .simai-a-play { min-width: 34px; height: 30px; border-radius: 15px; background: #4a90e2; color: #fff; font-size: 13px; }
+.simai-panel .simai-a-play:hover { background: #5aa0f2; }
+.simai-a-clock { margin-left: auto; white-space: nowrap; font-size: 11px; color: #ccc; font-variant-numeric: tabular-nums; text-align: right; }
+.simai-a-filters { gap: 4px; }
+.simai-panel .simai-a-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 5px;
+  border: 1px solid #555;
+  border-radius: 4px;
+  background: none;
+  color: #ccc;
+  font-size: 11px;
+  line-height: 1.6;
+  margin: 2px 3px 0 0;
+}
+.simai-panel .simai-a-chip.simai-a-on { border-color: #ef9f27; color: #fac775; }
+.simai-panel .simai-a-chip.simai-a-off { color: #77777d; border-color: #333; }
+.simai-panel .simai-a-chip.simai-a-off.simai-a-on { color: #fac775; border-color: #ef9f27; }
+.simai-panel .simai-a-chip.simai-a-dashed { border-style: dashed; }
+.simai-a-static { cursor: default; }
+.simai-a-selected {
+  background: #2a2420;
+  border: 1px solid #ef9f27;
+  border-radius: 6px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.simai-a-selected[hidden] { display: none; }
+.simai-a-between { justify-content: space-between; }
+.simai-a-count { color: #fac775; min-width: 18px; text-align: right; }
+.simai-a-cat {
+  display: flex;
+  justify-content: space-between;
+  color: #aaa;
+  font-size: 11px;
+  margin: 8px 0 3px;
+  padding-bottom: 2px;
+  border-bottom: 1px solid #2a2a30;
+}
+.simai-a-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.simai-a-row:hover { background: #24242c; }
+.simai-a-row.simai-a-on { background: #2a2420; }
+.simai-a-right { display: inline-flex; align-items: center; gap: 2px; flex-wrap: wrap; justify-content: flex-end; }
+.simai-a-right .simai-a-chip { margin-top: 0; }
+.simai-a-m { display: inline-block; width: 14px; text-align: center; font-size: 11px; }
+.simai-a-rule { color: #ef9f27; }
+.simai-a-est { color: #85b7eb; }
+.simai-a-manual { color: #b4b2a9; }
+.simai-a-off .simai-a-m { opacity: 0.5; }
+.simai-a-legend { color: #888; font-size: 11px; margin-top: 6px; }
+
+/* ---- 再生バー（player-bar.js） ---- */
+.simai-b {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 10px 6px;
+  background: #18181e;
+  border-bottom: 1px solid #333;
+}
+.simai-b[hidden] { display: none; }
+.simai-b-info {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  font: bold 12px/1.4 ui-monospace, Consolas, monospace;
+}
+.simai-b-bpm { color: #fff; }
+.simai-b-pos { color: #9fe0ff; }
+.simai-b-combo { margin-left: auto; color: #ffd84a; }
+.simai-b-track {
+  position: relative;
+  height: 34px;
+  margin-top: 12px;
+  background: #0e0e12;
+  border-radius: 3px;
+  cursor: pointer;
+  touch-action: none;
+}
+.simai-b-bars { display: block; width: 100%; height: 100%; }
+.simai-b-loop {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(239, 159, 39, 0.25);
+  border-left: 1px solid #ef9f27;
+  border-right: 1px solid #ef9f27;
+  pointer-events: none;
+}
+.simai-b-loop[hidden], .simai-b-head[hidden] { display: none; }
+.simai-b-head {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  margin-left: -1px;
+  background: #fff;
+  box-shadow: 0 0 4px rgba(255, 255, 255, 0.8);
+  pointer-events: none;
+}
+.simai-b-head-label {
+  position: absolute;
+  bottom: 100%;
+  left: -2px;
+  margin-bottom: 1px;
+  padding: 0 4px;
+  background: #4fc3ff;
+  color: #000;
+  border-radius: 3px;
+  font: bold 10px/1.4 ui-monospace, Consolas, monospace;
+  white-space: nowrap;
+}
+.simai-b-head-label.simai-b-head-label-left { left: auto; right: -2px; }
+.simai-b-ticks {
+  position: relative;
+  height: 13px;
+  font: 10px/13px ui-monospace, Consolas, monospace;
+  color: #888;
+}
+.simai-b-ticks span { position: absolute; transform: translateX(-50%); }
+.simai-b-ticks span:first-child { transform: none; }
+.simai-b-legend {
+  display: flex;
+  gap: 8px;
+  font-size: 10px;
+  color: #aaa;
+}
+.simai-b-legend i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 3px;
+  border-radius: 50%;
+}
+.simai-b-controls {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.simai-panel .simai-b-btn {
+  min-width: 30px;
+  padding: 3px 7px;
+}
+.simai-panel .simai-b-btn:nth-child(3) {
+  background: #2f8fd8;
+  border-color: #2f8fd8;
+  color: #fff;
+  min-width: 38px;
+}
+.simai-panel .simai-b-btn:last-child { margin-left: auto; }
+.simai-panel .simai-b-btn-on {
+  background: #ef9f27;
+  border-color: #ef9f27;
+  color: #111;
+}
+.simai-b-msg { color: #ffb04a; font-size: 11px; }
+.simai-b-msg[hidden] { display: none; }
+.simai-b-simai summary {
+  cursor: pointer;
+  color: #ccc;
+  font-size: 11px;
+}
+.simai-b-list {
+  max-height: 120px;
+  overflow-y: auto;
+  margin-top: 3px;
+  font: 11px/1.7 ui-monospace, Consolas, monospace;
+}
+.simai-b-row {
+  display: flex;
+  gap: 6px;
+  padding-left: 4px;
+  border-left: 2px solid transparent;
+}
+.simai-b-row-cur { border-left-color: #ffd84a; background: rgba(255, 216, 74, 0.06); }
+.simai-b-m { flex: none; width: 26px; text-align: right; color: #666; }
+.simai-b-chunks { display: flex; flex-wrap: wrap; gap: 0 2px; }
+.simai-b-chunk {
+  padding: 0 3px;
+  border-radius: 3px;
+  color: #eee;
+  cursor: pointer;
+  border-right: 1px solid #333;
+}
+.simai-b-chunk:hover { background: #333; }
+.simai-b-past { color: #666; }
+.simai-b-cur { background: #ffd84a; color: #111; }
+.simai-b-cur:hover { background: #ffd84a; }
+.simai-p-now-row .simai-p-now-line { flex: 1; min-width: 0; }

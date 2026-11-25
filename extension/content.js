@@ -70,6 +70,10 @@
     rvfcId: null,
     rafId: null,
     panelTick: 0,
+    analysis: null, // 分析タブの結果（SimaiAnalyze.analyze）
+    loop: null, // 分析タブの「繰り返す」: { from, to }（動画の秒）
+    glow: null, // 分析タブの「光らせる」: 囲むノーツの Set
+    manualTags: [], // 手で付けたタグの id（動画ごとに保存）
   };
 
   const overlay = new root.SimaiOverlay.Overlay();
@@ -111,7 +115,64 @@
     setVolume: (v) => { sound.setVolume(v); setPlayback({ volume: v }); },
     setSoundOffset: (ms) => { sound.offset = (ms || 0) / 1000; sound.reset(); setPlayback({ soundOffsetMs: ms || 0 }); },
     close: () => deactivate(),
+    // 分析タブから
+    seekChart: (t, lead) => seekChart(t, lead),
+    togglePlay: () => { if (!S.video) return; if (S.video.paused) S.video.play(); else S.video.pause(); pushNow(); },
+    stepMeasure: (d) => stepMeasure(d),
+    setRate: (r) => { if (S.video) S.video.playbackRate = r; pushNow(); },
+    setLoop: (hit) => setLoop(hit),
+    setGlow: (notes) => { S.glow = notes && notes.length ? new Set(notes) : null; render(); },
+    setManualTags: (ids) => { S.manualTags = ids; persist(); },
   });
+
+  // ---- 分析タブ ----
+
+  // ② の譜面を分析する（曲を選び直すと、定数が変わるのでもう一度）
+  function runAnalysis() {
+    const chart = currentChart();
+    const level = chart && Number(chart.levI) > 0 ? Number(chart.levI) : null;
+    S.analysis = S.timeline && S.timeline.events.length ? root.SimaiAnalyze.analyze(S.timeline, S.parsed.bpmEvents, { level }) : null;
+    const title = S.song ? `${S.song.title}${chart ? ` ${chart.name} ${chart.lev}` : ''}` : '';
+    panel.analysis.setResult(S.analysis, { title, level });
+    if (!S.analysis) { S.loop = null; S.glow = null; }
+  }
+
+  // 譜面の秒 t の lead 秒前（省くと 1 秒前）へ動画を動かす。first がないと動画の場所が分からない
+  function seekChart(t, lead) {
+    if (!S.video) return;
+    if (S.first == null) { panel.analysis.setMessage('動画の場所へ飛ぶには、「合わせる」の ④ で最初のノーツの時刻を決めてください'); return; }
+    panel.analysis.setMessage('');
+    S.video.currentTime = Math.max(0, S.first + t - (lead == null ? 1 : lead));
+    render();
+    pushNow();
+  }
+
+  // 前・次の小節の頭へ。前は、小節の頭から 0.25 拍より先にいれば、その小節の頭へ戻る
+  function stepMeasure(d) {
+    if (!S.timeline || S.first == null) { seekChart(0); return; }
+    const map = S.timeline.tempoMap;
+    const pos = positionAt(map, videoTime() - S.first);
+    let m = pos.measure - 1 + d; // 0 始まり
+    if (d < 0 && pos.beatInMeasure > 0.25) m = pos.measure - 1;
+    seekChart(root.SimaiTiming.beatToSec(map, Math.max(0, m) * 4), 0);
+  }
+
+  // 分析タブの再生の帯へ、いまの場所を伝える
+  function pushNow() {
+    if (!S.video) return;
+    const base = { playing: !S.video.paused, rate: S.video.playbackRate };
+    if (!S.timeline || S.first == null) { panel.analysis.setNow(Object.assign(base, { t: null })); return; }
+    const t = videoTime() - S.first;
+    const pos = positionAt(S.timeline.tempoMap, t);
+    panel.analysis.setNow(Object.assign(base, { t, measure: pos.measure, beat: pos.beatInMeasure + 1 }));
+  }
+
+  // 選んだ場所を繰り返す: 始まる 1 秒前から、終わって 0.5 秒後まで
+  function setLoop(hit) {
+    if (!hit || S.first == null) { S.loop = null; return; }
+    S.loop = { from: Math.max(0, S.first + hit.t0 - 1), to: S.first + hit.t1 + 0.5 };
+    if (S.video && S.video.paused) S.video.play();
+  }
 
   function setPlayback(p) {
     Object.assign(S.playback, p);
@@ -177,6 +238,8 @@
     S.first = typeof v.first === 'number' ? v.first : null;
     const oldDefault = v.touch && Object.keys(OLD_DEFAULT_TOUCH).every((k) => v.touch[k] === OLD_DEFAULT_TOUCH[k]);
     S.touch = Object.assign({}, DEFAULT_TOUCH, oldDefault ? {} : v.touch || {});
+    S.manualTags = Array.isArray(v.manualTags) ? v.manualTags : [];
+    panel.analysis.setManual(S.manualTags);
     loadSimai(S.simai);
     panel.setText(S.simai);
     panel.setFirst(S.first);
@@ -208,6 +271,8 @@
     S.calib = S.defaults.calib || Object.assign({}, DEFAULT_CALIB);
     S.calibSaved = false;
     S.touch = Object.assign({}, DEFAULT_TOUCH);
+    S.manualTags = [];
+    panel.analysis.setManual([]);
     scanner.reset();
     draftScanner.reset();
     slideScanner.reset();
@@ -228,7 +293,7 @@
   // 動画ごとの設定を保存する（曲を選んだだけのときは、重なりの数えは消さない）
   function persist() {
     if (!S.videoId) return;
-    store.set(storageKey(S.videoId), { simai: S.simai, calib: S.calib, first: S.first, touch: S.touch, song: S.song, chartId: S.chartId });
+    store.set(storageKey(S.videoId), { simai: S.simai, calib: S.calib, first: S.first, touch: S.touch, song: S.song, chartId: S.chartId, manualTags: S.manualTags });
   }
 
   // ---- 曲の情報（① ）----
@@ -298,6 +363,7 @@
     const bpm = SDB.parseBpm(S.song.bpm);
     panel.setSongInfo({ song: S.song, chart: currentChart(), bpm });
     if (bpm) panel.setBpm(bpm.main, true);
+    if (S.analysis) runAnalysis(); // スコア難に定数を使う
   }
 
   function saveDefaults() {
@@ -320,6 +386,9 @@
     }
     sound.setEvents(S.timeline ? S.timeline.events : []);
     panel.setParsed(S.parsed);
+    S.loop = null;
+    S.glow = null;
+    runAnalysis();
     if (S.parsed && S.parsed.bpmEvents.length) panel.setBpm(S.parsed.bpmEvents[0].bpm);
   }
 
@@ -357,6 +426,8 @@
 
   function render() {
     if (!S.active || !S.video) return;
+    // 分析タブの「繰り返す」: 終わりを過ぎたら始まりへ戻す
+    if (S.loop && !S.video.paused && !S.video.seeking && S.video.currentTime > S.loop.to) S.video.currentTime = S.loop.from;
     overlay.layout();
     const ad = YT.isAdShowing();
     overlay.setVisible(S.show && !ad);
@@ -366,6 +437,7 @@
     const state = {
       calib: S.calib, touchRatios: S.touch, guide: S.guide || S.calibrating, frame: S.frame, flow, events: [], holding: [], t: 0,
       verdict: (e) => checker.verdict(e),
+      glow: S.glow,
     };
     if (S.timeline && S.first != null) {
       const t = videoTime() - S.first;
@@ -384,9 +456,11 @@
       if (++S.panelTick % 6 === 0 || S.video.paused) {
         panel.setPosition(positionAt(S.timeline.tempoMap, t));
         panel.setNow(now);
+        panel.analysis.setNow({ t, measure: now.measure, beat: now.beat, playing: !S.video.paused, rate: S.video.playbackRate });
       }
     } else if (S.video.paused || ++S.panelTick % 30 === 0) {
       panel.setNow(null);
+      pushNow();
     }
     overlay.draw(state);
   }

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "譜面重ね表示（simai overlay）",
-  "version": "0.2.0",
-  "description": "YouTube の譜面確認動画に simai のノーツを重ねて確かめ、動画から simai の下書きも作る。",
+  "name": "譜面重ね表示 + レーダー（simai overlay）",
+  "version": "0.3.0",
+  "description": "YouTube の譜面確認動画に simai のノーツを重ねて確かめ、動画から simai の下書きも作る。譜面の分析（タグとレーダー）付き。",
   "permissions": ["storage"],
   "host_permissions": ["https://otoge-db.net/*"],
   "action": {
@@ -32,6 +32,8 @@
         "ui/youtube.js",
         "ui/overlay.js",
         "ui/calib.js",
+        "lib/analyze.js",
+        "ui/analysis-panel.js",
         "ui/panel.js",
         "content.js"
       ],
