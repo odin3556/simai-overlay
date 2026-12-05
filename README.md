@@ -25,7 +25,7 @@ simai-overlay/
 │  ├─ preview/           動画なしでパネルの見た目を撮るページ
 │  ├─ radar/             譜面レーダー試作（Majdata Net の中継つき）
 │  └─ *-draft.js 他       下書きと答えの譜面を比べる
-├─ docs/                 DESIGN.md（設計）・AGENTS.md（作業の決まり）・マニュアル・協力者募集
+├─ docs/                 DESIGN.md（設計）・AGENTS.md（作業の決まり）・マニュアル・デザイン案・協力者募集
 ├─ compose.yaml          テストと道具を Docker で動かす設定
 └─ .check/               youtube-check の出力（git には入れない）
 ```

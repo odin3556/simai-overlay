@@ -65,5 +65,6 @@ YouTube の maimai 譜面確認動画に simai の譜面を重ねて確かめ、
 | ノーツの色・形 | `extension/ui/overlay.js` の `COLORS` |
 | 光らせる時間・流れる速さ | `extension/lib/geometry/flash.js` |
 | 下書きの精度を測る | `tools/analyze-draft.js`、`tools/compare-draft.js`、`tools/compare-kinds.js` |
+| 分析タブのタグとレーダー（v0.3） | `extension/lib/analyze.js`、`extension/ui/analysis-panel.js`、`test/analyze.test.js`、デザイン案は `docs/design/` |
 | 見本の譜面 | `test/fixtures/`（OV3RCLOCK 14+ は YouTube `VjAMhNeq0Nk`、最初のノーツ 8.800 秒、BPM 118） |
 | バグ報告 | GitHub の Issue、`docs/simai-overlay-bug-reports.md` |

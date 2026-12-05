@@ -45,6 +45,21 @@ YouTube のページ
 
 描くのは `ui/overlay.js`、パネルは `ui/panel.js`、アンサー音は `ui/sound.js` です。
 
+### 分析タブ（v0.3、`v0.3-radar` ブランチ）
+
+パネルに「合わせる ①〜⑥」と「分析」のタブがあり、分析は ② で読み込んだ譜面に対して自動でかかります。
+
+| 部分 | すること | モジュール |
+| --- | --- | --- |
+| タグ | [maiノーツ](https://mai-notes.com) のタグ 57 個に当たる場所を探す。印は ● ルール（譜面だけで決まる）・◐ 目安（手の割り当ての見当などを使う）・✎ 手で付ける（動画ごとに保存） | `lib/analyze.js` |
+| レーダー | 物量・タップ・流し・回転・スライド・タッチ・リズムの 6 軸。物量以外は、その分類で当たったタグのノーツ数（1 分あたり、速いものは 1.5 倍）を 0〜100 にした値 | `lib/analyze.js` |
+| 再生の帯 | 1 秒ごとのノーツ数を種類ごとに積む。押す・ドラッグで動画をその秒へ（④ の first が要る） | `ui/analysis-panel.js` |
+| タグの場所 | 小節:拍の一覧・繰り返す・光らせる（重ね表示で点線の輪）・前 / 次 | `ui/analysis-panel.js`、`content.js` |
+
+- `content.js` の状態 S に `analysis`（結果）・`loop`（繰り返す範囲）・`glow`（光らせるノーツ）・`manualTags` を持つ。
+- 分析は `runAnalysis()` で、② の譜面を読んだときと、① で曲を選び直したとき（定数が変わる）にかけ直す。
+- しきい値（「何秒以内」「何か所以上」）は見本の譜面 3 つで見当をつけただけで、maiノーツのタグとはまだ見比べていない。
+
 ## モジュールの作り
 
 `lib/` のファイルは、ブラウザでも Node でも同じファイルを読めるように、次の形にしています。
@@ -69,6 +84,8 @@ YouTube のページ
 | `SimaiGeometry` / `SimaiSensors` / `SimaiSlide` / `SimaiFlash` | `lib/geometry/` |
 | `SimaiCircleDetect` / `SimaiFirstDetect` / `SimaiVerify` / `SimaiSlideDetect` / `SimaiTouchDetect` / `SimaiDraft` | `lib/detect/` |
 | `SimaiSongDB` | `lib/songdb.js` |
+| `SimaiAnalyze`（v0.3） | `lib/analyze.js` |
+| `SimaiAnalysisPanel`（v0.3） | `ui/analysis-panel.js` |
 | `SimaiOverlay` / `SimaiPanel` / `SimaiCalibration` / `SimaiSound` / `SimaiYouTube` | `ui/` |
 
 ## データ
@@ -89,7 +106,7 @@ YouTube のページ
 
 | キー | 中身 |
 | --- | --- |
-| `video:<動画の ID>`（`storageKey()`） | `simai`、`calib`（円）、`first`、`touch`、`song`、`chartId` |
+| `video:<動画の ID>`（`storageKey()`） | `simai`、`calib`（円）、`first`、`touch`、`song`、`chartId`、v0.3 では `manualTags`（手で付けたタグ）も |
 | `defaults` | 動画をまたいで使う設定：最後に合わせた円（`calib`）・再生の設定（`playback`：ハイスピ・音量など） |
 | `SONG_DB_KEY`（background.js） | OTOGE DB の `music-ex.json` と取った時刻 |
 
