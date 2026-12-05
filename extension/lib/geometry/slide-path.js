@@ -6,6 +6,7 @@
 //   v  中心を通る          p q  中心の小さな円を回る   pp qq  大きく回る
 //   s z  稲妻形            V  円の上の点で折れる       w  扇（3 本に分かれる）
 // p の形は動画（OV3RCLOCK の 5p4）で確かめた: 半径 0.45 の円に接して入り、反時計回りに回って、接して出る。
+// 円の上を回る角度が小さい組（1q4・5p2 など）は、ほぼまっすぐではなく 1 周回る（不具合の報告より）。
 // pp・qq・s・z は動画で確かめていないので、おおよその形。
 (function (root) {
   'use strict';
@@ -13,6 +14,9 @@
   const DEG = Math.PI / 180;
   const INNER = 0.45; // p・q で回る円の半径
   const ARC_STEP = 5; // 円の部分を何度ごとの点にするか
+  const MIN_LOOP = 30; // p・q・pp・qq で、円の上を回る角度がこれより小さければ 1 周足す
+  const PP_SHIFT = 0.25; // pp・qq の円の中心を、円の中心からずらす量
+  const PP_R = 0.5; // pp・qq の円の半径
 
   function angleOf(p) {
     return 22.5 + 45 * (p - 1);
@@ -40,6 +44,25 @@
   const mod360 = (a) => ((a % 360) + 360) % 360;
   const O = { x: 0, y: 0 };
 
+  // 点 P から見た、中心 o の向き（G.buttonAngle と同じ角度）と距離
+  function polarFrom(o, P) {
+    return { deg: Math.atan2(P.x - o.x, -(P.y - o.y)) / DEG, dist: Math.hypot(P.x - o.x, P.y - o.y) };
+  }
+
+  // A から円（中心 o・半径 r）に接して入り、cw（時計回り）か反時計回りに回って、接して B へ出る。
+  // 回る角度が MIN_LOOP より小さいとき（例: 1q4・5p2）は、ほぼまっすぐになってしまうので 1 周足す
+  // （ゲームでは、ぐるっと 1 周回ってから出る）
+  function loop(A, B, o, r, cw) {
+    const pa = polarFrom(o, A), pb = polarFrom(o, B);
+    const aa = Math.acos(Math.min(1, r / pa.dist)) / DEG;
+    const ab = Math.acos(Math.min(1, r / pb.dist)) / DEG;
+    const t1 = cw ? pa.deg + aa : pa.deg - aa;
+    const t2 = cw ? pb.deg - ab : pb.deg + ab;
+    let d = cw ? mod360(t2 - t1) : -mod360(t1 - t2);
+    if (Math.abs(d) < MIN_LOOP) d += cw ? 360 : -360;
+    return [A, ...arc(o, r, t1, d), B];
+  }
+
   // 1 つの区切り（形と点）の点の並び。a: 始点の位置、seg: { shape, points }
   function segment(a, seg) {
     const b = seg.points[seg.points.length - 1];
@@ -66,27 +89,14 @@
         return arc(O, 1, ta, d);
       }
       case 'p':
-      case 'q': {
-        // 小さな円に接して入り、p は反時計回り・q は時計回りに回って、接して出る
-        const al = Math.acos(INNER) / DEG;
-        const cw = seg.shape === 'q';
-        const t1 = cw ? ta + al : ta - al;
-        const t2 = cw ? tb - al : tb + al;
-        let d = cw ? mod360(t2 - t1) : -mod360(t1 - t2);
-        if (Math.abs(d) < 1) d = cw ? 360 : -360;
-        return [A, ...arc(O, INNER, t1, d), B];
-      }
+      case 'q':
+        // 小さな円（中心が円の中心）に接して入り、p は反時計回り・q は時計回りに回って、接して出る
+        return loop(A, B, O, INNER, seg.shape === 'q');
       case 'pp':
       case 'qq': {
-        // 中心を通る大きな円（中心を始点の横へずらした円）を回る。おおよその形
+        // 中心を囲む大きな円（中心を始点の横へずらした円）に接して入り、回って、接して出る。おおよその形
         const cw = seg.shape === 'qq';
-        const oc = at(ta + (cw ? 90 : -90) + 180, 0.25);
-        const R = 0.5;
-        const start = Math.atan2(A.x - oc.x, -(A.y - oc.y)) / DEG;
-        const end = Math.atan2(B.x - oc.x, -(B.y - oc.y)) / DEG;
-        let d = cw ? mod360(end - start) : -mod360(start - end);
-        if (Math.abs(d) < 30) d += cw ? 360 : -360;
-        return [A, ...arc(oc, R, start, d), B];
+        return loop(A, B, at(ta + (cw ? 90 : -90) + 180, PP_SHIFT), PP_R, cw);
       }
       case 's':
       case 'z': {

@@ -84,14 +84,18 @@
   }
 
   // 同時押し: 同じ時刻に、スライドの軌道以外のノーツが 2 つ以上あるもの（黄色で描く）
+  // スライドの矢印は別: 同じ時刻にスライドが 2 本以上あるときだけ黄色（2-5[8:1]/6 は星だけ黄色、矢印は青）
   function markEach(events) {
-    const count = new Map();
+    const count = new Map(), slides = new Map();
     const key = (e) => Math.round(e.time * 1e6);
-    for (const e of events) if (e.kind !== 'slide') count.set(key(e), (count.get(key(e)) || 0) + 1);
+    for (const e of events) {
+      const m = e.kind === 'slide' ? slides : count;
+      m.set(key(e), (m.get(key(e)) || 0) + 1);
+    }
     // 1 つの星から 2 本以上出るスライド（1-4[4:3]*-6[8:5]）も EACH（書式のページより）
     for (const e of events) e.isEach = e.kind !== 'slide' && (count.get(key(e)) >= 2 || !!e.multiSlide);
-    // 同時押しの星から出る軌道も黄色で描く（動画で確かめた）。isEach は数えに使うので、別の印にする
-    for (const e of events) if (e.kind === 'slide') e.eachSlide = count.get(key(e)) >= 2 || !!e.multiSlide;
+    // isEach は数えに使うので、矢印の色は別の印にする
+    for (const e of events) if (e.kind === 'slide') e.eachSlide = slides.get(key(e)) >= 2 || !!e.multiSlide;
   }
 
   // 時刻順の一覧から、[from, to] に入る最初の位置を二分探索で探す。

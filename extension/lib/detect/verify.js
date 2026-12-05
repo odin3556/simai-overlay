@@ -6,7 +6,9 @@
 //
 // タッチ・タッチホールドとスライドは、点ではなくセンサーの区画（sensors.js）の範囲で見る:
 //   タッチ   … 叩く少し前（三角が寄りきる頃）に、その区画の中で、ノーツの位置の近くが光っているか
-//   スライド … 星が動いている間、星がいるはずの区画の中で、星の位置の近くが光っているか
+//   スライド … 星が動いている間、星がいるはずの区画の中で、星の位置の近くが色付きで光っているか。
+//              円の上を回る軌道（> < ^）は白い判定線の上を通るので、白も数えると、回る向きを
+//              間違えても（8>3 と 8<3）光って見えてしまう。そこで色の付いた点だけを、判定線より少し内側で見る
 // これらはずれ探しには使わず、タップとは別に数える。
 (function (root) {
   'use strict';
@@ -26,15 +28,20 @@
   const AREA_NEAR = 0.16; // 区画の中で、ノーツ（星）の位置からこの距離（半径に対する割合）までを見る
   const AREA_STEP = 0.02; // 区画の中の点の間隔
   const AREA_MATCH = 0.12; // 見た点のうち、これだけ光っていれば「ある」（三角・星の輪郭は細いので低め）
+  const SLIDE_MAX_R = 0.96; // スライド: 判定線（白）を避けて見る半径
 
-  // 区画 regs の中で、点 q（半径 1 の座標）から AREA_NEAR までの点の、光っている割合
-  function sampleArea(img, c, regs, q) {
+  // 区画 regs の中で、点 q（半径 1 の座標）から AREA_NEAR までの点の、光っている割合。
+  // opts.colorOnly: 色の付いた点だけ数える（白は数えない）、opts.maxR: これより外の点は見ない
+  function sampleArea(img, c, regs, q, opts) {
+    const test = opts && opts.colorOnly ? colorLike : noteLike;
+    const maxR = (opts && opts.maxR) || Infinity;
     let lit = 0, n = 0;
     for (const g of regs) {
       if (!g._pts) g._pts = SN().samplePoints(g, AREA_STEP);
       for (const p of g._pts) {
         if (Math.hypot(p.x - q.x, p.y - q.y) > AREA_NEAR) continue;
-        lit += noteLike(img.data, img.width, img.height, c.cx + p.x * c.r, c.cy + p.y * c.r);
+        if (Math.hypot(p.x, p.y) > maxR) continue;
+        lit += test(img.data, img.width, img.height, c.cx + p.x * c.r, c.cy + p.y * c.r);
         n++;
       }
     }
@@ -50,6 +57,15 @@
     const luma = 0.299 * r + 0.587 * g + 0.114 * b;
     const chroma = Math.max(r, g, b) - Math.min(r, g, b);
     return (luma > 100 && chroma > 60) || luma > 190 ? 1 : 0;
+  }
+
+  // 色の付いた明るい画素（白は数えない）。スライドの矢印・星（水色・黄・橙）
+  function colorLike(data, w, h, x, y) {
+    const xi = x | 0, yi = y | 0;
+    if (xi < 0 || yi < 0 || xi >= w || yi >= h) return 0;
+    const p = (yi * w + xi) * 4;
+    const r = data[p], g = data[p + 1], b = data[p + 2];
+    return 0.299 * r + 0.587 * g + 0.114 * b > 90 && Math.max(r, g, b) - Math.min(r, g, b) > 60 ? 1 : 0;
   }
 
   // 中心 pt のノーツの輪郭あたり（2 つの半径 × 12 方向）で、光っている点の割合（0〜1）
@@ -123,7 +139,7 @@
           const q = S.pointAt(path, f);
           const id = SN().hit(q.x, q.y, ratios);
           if (!id) continue;
-          const s = sampleArea(img, c, SN().regions(ratios).filter((g) => g.id === id), q);
+          const s = sampleArea(img, c, SN().regions(ratios).filter((g) => g.id === id), q, { colorOnly: true, maxR: SLIDE_MAX_R });
           if (s != null) { sum += s; k++; }
         }
         if (k) this._addArea(e, sum / k);
@@ -207,7 +223,7 @@
     }
   }
 
-  const api = { Checker, sampleNote, sampleHold, sampleArea, noteLike, RANGE, WINDOW, AREA_MATCH };
+  const api = { Checker, sampleNote, sampleHold, sampleArea, noteLike, colorLike, RANGE, WINDOW, AREA_MATCH };
   if (isNode) module.exports = api;
   else root.SimaiVerify = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

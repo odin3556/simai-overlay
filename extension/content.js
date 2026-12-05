@@ -684,7 +684,7 @@
       return;
     }
     // 曲が始まる前（タイトル画面など）と終わったあとにぽつんと拾ったノーツは捨てる。拍 0 の基準にすると、1/12 拍の丸めが全部ずれる
-    const { notes, dropped, droppedEnd } = D.dropStrays(found);
+    let { notes, dropped, droppedEnd } = D.dropStrays(found);
     // BPM: 入っていなければ拾ったノーツから推定する。入っていても、推定とはっきり違えば知らせる（前の曲の値が残っていたなど）
     let bpmNote = '';
     const est = D.estimateBpm(notes);
@@ -698,6 +698,9 @@
     }
     // 星から出るスライドの軌道（形・終点・流れる時間）
     const slides = root.SimaiSlideDetect.attachSlides(notes, slideScanner, 60 / S.draftBpm);
+    // 中央を通るスライドを、C のタッチホールドと見間違えたものは捨てる
+    const fake = root.SimaiSlideDetect.dropSlideTouchHolds(notes, 60 / S.draftBpm);
+    notes = fake.notes;
     // 拍 0 は ④ の first。決めていなければ、曲の始まりの最初のノーツ
     if (S.first == null) applyFirst(notes[0].time);
     const { text, count, shift } = D.toSimai(notes, S.draftBpm, S.first);
@@ -724,6 +727,7 @@
     panel.setDraft(out);
     panel.setDraftStatus(`${count} ノーツを拾いました（タップ ${n((x) => x.kind === 'tap' && x.color !== 'star')}・ホールド ${n((x) => x.kind === 'hold')}・星 ${n((x) => x.color === 'star')}・BREAK ${n((x) => x.color === 'break')}・スライド ${slides}・タッチ ${n((x) => x.kind === 'touch')}・タッチホールド ${n((x) => x.kind === 'touchHold')}）。` +
       bpmNote +
+      (fake.dropped ? `中央を通るスライドを、タッチホールドと見間違えた ${fake.dropped} 個は捨てました。` : '') +
       (dropped ? `曲が始まる前にぽつんと拾った ${dropped} ノーツ（${found[0].time.toFixed(1)} 秒など）は、タイトル画面などとみなして捨てました。` : '') +
       (droppedEnd ? `曲が終わったあとにぽつんと拾った ${droppedEnd} ノーツ（${found[found.length - 1].time.toFixed(1)} 秒など）も捨てました。` : '') +
       (ms ? `拾った時刻が first から ${Math.abs(ms)} ms ${ms < 0 ? '早かった' : '遅かった'}ので、拍に合わせました。` : '') +

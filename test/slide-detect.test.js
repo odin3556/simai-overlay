@@ -67,3 +67,17 @@ test('スライド: 長さの書き方と、下書きの星に付ける', () => 
   assert.equal(notes[0].slide.text, '-5[8:1]');
   assert.equal(notes[1].slide, undefined, 'ふつうのタップには付けない');
 });
+
+test('スライド: 中央を通るスライドと重なる C のタッチホールドは、見間違いとして捨てる', () => {
+  const { dropSlideTouchHolds } = require('../extension/lib/detect/slide-detect.js');
+  const notes = [
+    { kind: 'tap', color: 'star', pos: 1, time: 5, slide: { shape: '-', end: 5, beats: 1 } },
+    { kind: 'touchHold', area: 'C', pos: null, time: 5.3, end: 5.9 }, // 1-5 の矢印・星が中央を通っている間
+    { kind: 'tap', color: 'star', pos: 1, time: 8, slide: { shape: '>', end: 5, beats: 1 } },
+    { kind: 'touchHold', area: 'C', pos: null, time: 8.3, end: 8.9 }, // 外周を回るスライドの間は本物
+    { kind: 'touchHold', area: 'C', pos: null, time: 12, end: 13 },
+  ];
+  const r = dropSlideTouchHolds(notes, BEAT);
+  assert.equal(r.dropped, 1);
+  assert.deepEqual(r.notes.filter((n) => n.kind === 'touchHold').map((n) => n.time), [8.3, 12]);
+});

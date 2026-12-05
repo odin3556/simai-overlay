@@ -41,6 +41,30 @@ test('スライドの形: p は半径 0.45 の円を反時計回り（動画の 
   assert.ok(q[1].x < 0, '5q6 の 1 歩目は左');
 });
 
+test('スライドの形: 回る角度が小さい p・q（1q4・5p2）は、まっすぐでなく 1 周する', () => {
+  for (const src of ['1q4[4:1]', '5p2[4:1]', '3q6[4:1]']) {
+    const p = slidePaths(slide(src))[0];
+    // 小さな円を 1 周以上回るので、長さは 2π×0.45 より長い
+    assert.ok(length(p) > 2 * Math.PI * INNER + 1, `${src} の長さ ${length(p)}`);
+    // 中心から見て、どの向きにも軌道が来る（ぐるっと回る）
+    const dirs = new Set(p.map((q) => Math.round(((Math.atan2(q.x, -q.y) / DEG + 360) % 360) / 45) % 8));
+    assert.equal(dirs.size, 8, src);
+  }
+  // 1 つ隣にずらした 1q5 は、1q4 より短い（1 周しない）
+  assert.ok(length(slidePaths(slide('1q5[4:1]'))[0]) < length(slidePaths(slide('1q4[4:1]'))[0]));
+});
+
+test('スライドの形: pp・qq は円に接して入り、接して出る（角で折れない）', () => {
+  for (const src of ['1pp5[4:1]', '1qq5[4:1]', '3pp4[4:1]', '6qq2[4:1]']) {
+    const p = slidePaths(slide(src))[0];
+    const turn = (i) => {
+      const a = Math.atan2(p[i].y - p[i - 1].y, p[i].x - p[i - 1].x), b = Math.atan2(p[i + 1].y - p[i].y, p[i + 1].x - p[i].x);
+      return Math.abs(((b - a + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
+    };
+    assert.ok(turn(1) < 0.15 && turn(p.length - 2) < 0.15, `${src}: 入り ${turn(1)}・出 ${turn(p.length - 2)}`);
+  }
+});
+
 test('スライドの形: 扇（w）は 3 本、つないだ形は前の終点から続く', () => {
   const w = slidePaths(slide('2w6[4:1]'));
   assert.equal(w.length, 3);

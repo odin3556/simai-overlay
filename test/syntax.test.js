@@ -70,6 +70,15 @@ test('同始点スライドは EACH（星も軌道も黄色）', () => {
   assert.equal(tl('(120){4}1-4[4:3],E').events[0].isEach, false);
 });
 
+test('EACH の星から出るスライドが 1 本なら、矢印は青（星だけ黄色）', () => {
+  const e = tl('(120){4}2-5[8:1]/6,E').events;
+  assert.ok(e.filter((x) => x.kind === 'tap').every((x) => x.isEach));
+  assert.equal(e.find((x) => x.kind === 'slide').eachSlide, false);
+  // 同時にスライドが 2 本なら、矢印も黄色
+  const two = tl('(120){4}2-5[8:1]/6-1[8:1],E').events.filter((x) => x.kind === 'slide');
+  assert.ok(two.length === 2 && two.every((x) => x.eachSlide));
+});
+
 test('星形: $ は回らない星、$$ は回る星、スライドの始点は回る星、@ は丸いタップ', () => {
   const head = (src) => parse(`(120){4}${src},E`).notes[0];
   assert.deepEqual([head('1$').star, head('1$').spin], [true, false]);

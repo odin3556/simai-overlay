@@ -207,7 +207,41 @@
     return n;
   }
 
-  const api = { SlideScanner, CANDS, FS, durationText, snapBeats, attachSlides };
+  const CENTER_R = 0.2; // 軌道がこれより中心に寄れば、中央（C）を通るとみなす
+  const COVER = 0.6; // タッチホールドの続いた間のうち、これだけが軌道の見えている間に入れば、スライドの見間違い
+
+  // 軌道が中央（C）を通るか
+  function passesCenter(path) {
+    for (let i = 0; i <= 40; i++) {
+      const q = SL.pointAt(path, i / 40);
+      if (Math.hypot(q.x, q.y) < CENTER_R) return true;
+    }
+    return false;
+  }
+
+  // 中央を通るスライドの矢印・星は、C のタッチホールドと同じように光って見える（1-5・3v7 など）。
+  // attachSlides のあとに呼び、中央を通るスライドが見えている間（叩く 1 拍前〜流れ終わり）に収まる
+  // C のタッチホールドを捨てる。返り値: { notes, dropped }
+  function dropSlideTouchHolds(notes, beat) {
+    const spans = [];
+    for (const n of notes) {
+      if (!n.slide) continue;
+      const path = SL.slidePaths({ start: n.pos, segments: [{ shape: n.slide.shape, points: [n.slide.end] }] })[0];
+      if (!passesCenter(path)) continue;
+      spans.push({ a: n.time - beat, z: n.time + beat * (1 + n.slide.beats) + 0.1 });
+    }
+    let dropped = 0;
+    const out = notes.filter((n) => {
+      if (n.kind !== 'touchHold' || n.area !== 'C') return true;
+      const len = Math.max(1e-6, n.end - n.time);
+      const covered = spans.some((s) => (Math.min(n.end, s.z) - Math.max(n.time, s.a)) / len >= COVER);
+      if (covered) dropped++;
+      return !covered;
+    });
+    return { notes: out, dropped };
+  }
+
+  const api = { SlideScanner, CANDS, FS, durationText, snapBeats, attachSlides, dropSlideTouchHolds, passesCenter };
   if (isNode) module.exports = api;
   else root.SimaiSlideDetect = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
