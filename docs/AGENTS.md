@@ -38,7 +38,8 @@ YouTube の maimai 譜面確認動画に simai の譜面を重ねて確かめ、
 
 - **`lib/` は DOM を使わない。** ブラウザと Node の両方で読めるように、ファイルの終わりで `module.exports` か `root.SimaiXxx` に置く（DESIGN.md の「モジュールの作り」）。
 - 新しいファイルは、計算なら `extension/lib/` の近い所、画面に出すものなら `extension/ui/` に置き、`extension/manifest.json` の `js` に足す。**並び＝読み込む順**なので、使われる側を先に書く。
-- YouTube のページの作りに依存する所は `ui/youtube.js` にまとめる。
+- YouTube のページの作りに依存する所は `ui/youtube.js`、maiノーツ・simai wiki の分は `ui/pages.js` にまとめる。
+- simai wiki は Docker の中のブラウザには 403 を返すので、自動では確かめられない（持ち主の Chrome で確かめる）。maiノーツは Docker で確かめられる。
 - `innerHTML` は使わない（YouTube の Trusted Types で止められる）。要素を組み立てる。
 - 時計は動画の再生位置だけ。`setInterval` などで自分の時計を持たない。
 - 外へ通信を増やさない。増やすときは持ち主に相談し、`manifest.json` の `host_permissions` と README の説明も直す。
@@ -66,5 +67,6 @@ YouTube の maimai 譜面確認動画に simai の譜面を重ねて確かめ、
 | 光らせる時間・流れる速さ | `extension/lib/geometry/flash.js` |
 | 下書きの精度を測る | `tools/analyze-draft.js`、`tools/compare-draft.js`、`tools/compare-kinds.js` |
 | 分析タブのタグとレーダー（v0.3） | `extension/lib/analyze.js`、`extension/ui/analysis-panel.js`、`test/analyze.test.js`、デザイン案は `docs/design/` |
+| maiノーツ・simai wiki で分析（v0.3） | `extension/page.js`、`extension/ui/pages.js`（ページの作りに依存する所）、`extension/lib/pagechart.js`、`test/pagechart.test.js` |
 | 見本の譜面 | `test/fixtures/`（OV3RCLOCK 14+ は YouTube `VjAMhNeq0Nk`、最初のノーツ 8.800 秒、BPM 118） |
 | バグ報告 | GitHub の Issue、`docs/simai-overlay-bug-reports.md` |

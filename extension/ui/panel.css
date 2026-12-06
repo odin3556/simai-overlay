@@ -480,3 +480,43 @@
 .simai-b-cur { background: #ffd84a; color: #111; }
 .simai-b-cur:hover { background: #ffd84a; }
 .simai-p-now-row .simai-p-now-line { flex: 1; min-width: 0; }
+
+/* ---- 公式のノーツの数と見比べる ---- */
+.simai-a-counts { display: flex; flex-direction: column; gap: 2px; }
+.simai-panel table.simai-a-ctable { width: 100%; border-collapse: collapse; margin: 0; background: none; font-size: 11px; }
+.simai-panel .simai-a-ctable th,
+.simai-panel .simai-a-ctable td { border: none; background: none; padding: 1px 2px; text-align: center; color: #ddd; font-weight: normal; font-variant-numeric: tabular-nums; }
+.simai-panel .simai-a-ctable th { color: #888; font-size: 10px; }
+.simai-panel .simai-a-ok { color: #8fd18f; }
+.simai-panel .simai-a-ng { color: #f08a8a; }
+.simai-panel td.simai-a-ok { color: #8fd18f; }
+.simai-panel td.simai-a-ng { color: #f08a8a; }
+
+/* ---- タグのリクエスト用 ---- */
+.simai-a-request { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; background: #1c2230; border: 1px solid #34405a; border-radius: 6px; }
+.simai-a-request-out { min-height: 18px; padding: 3px 6px; background: #111; border-radius: 4px; color: #fff; user-select: text; word-break: break-all; }
+.simai-panel .simai-a-copy { background: #2f6fbf; border-color: #4a8ad8; color: #fff; }
+.simai-panel .simai-a-copy:hover { background: #3a80d4; }
+.simai-a-pick { display: inline-block; width: 14px; margin-right: 3px; color: #888; cursor: pointer; }
+.simai-a-pick.simai-a-on { color: #85b7eb; }
+.simai-panel .simai-a-chip.simai-a-picked { border-color: #85b7eb; color: #cfe3f8; }
+.simai-panel .simai-a-picked-btn { border-color: #85b7eb; color: #cfe3f8; }
+.simai-a-track.simai-a-noseek { cursor: default; }
+
+/* ---- maiノーツ・simai wiki のページ ---- */
+.simai-page-panel { top: 16px; width: 360px; background: #18181d; max-height: calc(100vh - 32px); text-align: left; letter-spacing: normal; }
+.simai-page-panel * { box-sizing: border-box; }
+.simai-page-bar { padding: 4px 10px; background: #24242c; gap: 6px; align-items: center; }
+.simai-page-select { background: #111; color: #eee; border: 1px solid #555; border-radius: 4px; font: inherit; padding: 2px 4px; }
+.simai-page-db { flex: 1; }
+.simai-page-launch {
+  position: fixed; right: 16px; bottom: 16px; z-index: 2147483000;
+  padding: 8px 14px; border: none; border-radius: 20px; cursor: pointer;
+  background: #2f6fbf; color: #fff; font: bold 13px/1.2 system-ui, "Yu Gothic UI", "Meiryo", sans-serif;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.simai-page-launch:hover { background: #3a80d4; }
+.simai-page-launch[hidden], .simai-page-panel[hidden] { display: none; }
+.simai-page-panel .simai-p-top { background: #18181d; }
+/* hidden を付けた物は、display を決めてあっても隠す */
+.simai-panel [hidden] { display: none !important; }

@@ -639,7 +639,7 @@
       density.push({ t, n: inSec.length, by });
     }
     const peak = density.reduce((a, b) => Math.max(a, b.n), 0);
-    return { tags, axes: radar(tags, { total, dur, peak }), density, peak, total, dur, start: startT, end: endT };
+    return { tags, axes: radar(tags, { total, dur, peak }), density, peak, total, dur, start: startT, end: endT, counts: countNotes(timeline.events) };
   }
 
   // 同じ場所を 2 回数えない（同じノーツの組）
@@ -677,7 +677,22 @@
     });
   }
 
-  const api = { analyze, TAGS, CATS, AXES };
+  // ノーツの数を、公式（OTOGE DB）と同じ分け方で数える。
+  // BREAK は種類より先に BREAK へ、タッチホールドはホールドへ、星の頭はタップへ入る
+  function countNotes(events) {
+    const c = { total: 0, tap: 0, hold: 0, slide: 0, touch: 0, break: 0 };
+    for (const e of events) {
+      c.total++;
+      if (e.isBreak) c.break++;
+      else if (e.kind === 'hold' || e.kind === 'touchHold') c.hold++;
+      else if (e.kind === 'slide') c.slide++;
+      else if (e.kind === 'touch') c.touch++;
+      else c.tap++;
+    }
+    return c;
+  }
+
+  const api = { analyze, countNotes, TAGS, CATS, AXES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SimaiAnalyze = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

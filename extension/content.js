@@ -74,6 +74,7 @@
     loop: null, // 分析タブの「繰り返す」: { from, to }（動画の秒）
     glow: null, // 分析タブの「光らせる」: 囲むノーツの Set
     manualTags: [], // 手で付けたタグの id（動画ごとに保存）
+    pickedTags: [], // タグのリクエストに入れるタグの id（動画ごとに保存）
   };
 
   const overlay = new root.SimaiOverlay.Overlay();
@@ -123,6 +124,7 @@
     setLoop: (hit) => setLoop(hit),
     setGlow: (notes) => { S.glow = notes && notes.length ? new Set(notes) : null; render(); },
     setManualTags: (ids) => { S.manualTags = ids; persist(); },
+    setPickedTags: (ids) => { S.pickedTags = ids; persist(); },
   });
 
   // ---- 分析タブ ----
@@ -134,6 +136,8 @@
     S.analysis = S.timeline && S.timeline.events.length ? root.SimaiAnalyze.analyze(S.timeline, S.parsed.bpmEvents, { level }) : null;
     const title = S.song ? `${S.song.title}${chart ? ` ${chart.name} ${chart.lev}` : ''}` : '';
     panel.analysis.setResult(S.analysis, { title, level });
+    // ① で選んだ譜面の公式のノーツの数と見比べる
+    panel.analysis.setOfficial(chart && chart.notes && chart.notes.total != null ? chart.notes : null, chart ? `OTOGE DB の ${chart.name} ${chart.lev}` : '');
     if (!S.analysis) { S.loop = null; S.glow = null; }
   }
 
@@ -240,6 +244,8 @@
     S.touch = Object.assign({}, DEFAULT_TOUCH, oldDefault ? {} : v.touch || {});
     S.manualTags = Array.isArray(v.manualTags) ? v.manualTags : [];
     panel.analysis.setManual(S.manualTags);
+    S.pickedTags = Array.isArray(v.pickedTags) ? v.pickedTags : [];
+    panel.analysis.setPicked(S.pickedTags);
     loadSimai(S.simai);
     panel.setText(S.simai);
     panel.setFirst(S.first);
@@ -273,6 +279,8 @@
     S.touch = Object.assign({}, DEFAULT_TOUCH);
     S.manualTags = [];
     panel.analysis.setManual([]);
+    S.pickedTags = [];
+    panel.analysis.setPicked([]);
     scanner.reset();
     draftScanner.reset();
     slideScanner.reset();
@@ -293,7 +301,7 @@
   // 動画ごとの設定を保存する（曲を選んだだけのときは、重なりの数えは消さない）
   function persist() {
     if (!S.videoId) return;
-    store.set(storageKey(S.videoId), { simai: S.simai, calib: S.calib, first: S.first, touch: S.touch, song: S.song, chartId: S.chartId, manualTags: S.manualTags });
+    store.set(storageKey(S.videoId), { simai: S.simai, calib: S.calib, first: S.first, touch: S.touch, song: S.song, chartId: S.chartId, manualTags: S.manualTags, pickedTags: S.pickedTags });
   }
 
   // ---- 曲の情報（① ）----
