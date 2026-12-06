@@ -131,6 +131,7 @@
         loop: (hit) => a.setLoop(hit),
         glow: (notes) => a.setGlow(notes),
         setManual: (ids) => a.setManualTags(ids),
+        setPicked: (ids) => a.setPickedTags(ids),
       });
       this.tabButtons = {
         main: el('button', { class: 'simai-p-tab simai-p-tab-on', text: '合わせる ①〜⑥', onclick: () => this.showTab('main') }),

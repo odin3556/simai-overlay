@@ -44,10 +44,17 @@
   const uniqueMeasures = (hits) => [...new Map(hits.map((h) => [measureText(h), h])).values()];
 
   class AnalysisView {
-    // actions: { seek(t, lead), loop(hit | null), glow(notes | null), setManual(ids), togglePlay(), stepMeasure(d), setRate(r) }
-    // t は譜面の秒（first なし）。lead はその何秒前へ動かすか（省くと 1 秒前）
-    constructor(actions) {
+    // actions: { seek(t, lead, hit), loop(hit | null), glow(notes | null), setManual(ids), setPicked(ids), togglePlay(), stepMeasure(d), setRate(r) }
+    // t は譜面の秒（first なし）。lead はその何秒前へ動かすか（省くと 1 秒前）。hit は飛ぶ先のタグの場所（あれば）
+    // opts: { video: 動画と合わせて使うか（false なら再生の操作・繰り返す・光らせるを出さない）,
+    //         seek: 場所へ飛べるか（動画なしでも、ページの再生位置を動かせるとき true）, seekHint: 帯に出す説明 }
+    constructor(actions, opts) {
       this.actions = actions;
+      this.video = !opts || opts.video !== false;
+      this.canSeek = this.video || !!(opts && opts.seek);
+      this.seekHint = (opts && opts.seekHint) || '押す・ドラッグすると、その秒へ動画を動かす';
+      this.picked = new Set(); // タグのリクエストに入れるタグの id
+      this.official = null; // 公式のノーツの数 { notes, label }。分からなければ null
       this.result = null;
       this.filter = 'all'; // all: すべて / hit: 当たりだけ
       this.axis = null; // 押した軸の id
@@ -57,10 +64,14 @@
       this.glowing = false;
       this.manual = new Set();
 
-      this.info = el('div', { class: 'simai-a-info', text: '② で譜面を読み込むと、ここに分析が出ます' });
+      this.emptyText = (opts && opts.emptyText) || '② で譜面を読み込むと、ここに分析が出ます';
+      this.levelLabel = '譜面定数（OTOGE DB）';
+      this.info = el('div', { class: 'simai-a-info', text: this.emptyText });
       this.message = el('div', { class: 'simai-p-hint' });
       this.radar = svg('svg', { viewBox: '0 0 320 150', width: 320, height: 150, class: 'simai-a-radar' });
       this.summary = el('div', { class: 'simai-a-summary' });
+      this.countBox = el('div', { class: 'simai-a-counts' });
+      this.requestBox = el('div', { class: 'simai-a-request' });
       this.now = null; // 動画のいまの場所 { t, measure, beat, playing, rate }。first がないと null
       this.buildPlayer();
       this.filters = el('div', { class: 'simai-p-row simai-a-filters' });
@@ -72,7 +83,9 @@
         this.info,
         this.message,
         el('div', { class: 'simai-a-top' }, [this.radar, this.summary]),
+        this.countBox,
         this.player,
+        this.requestBox,
         this.filters,
         this.selectedBox,
         this.list,
@@ -81,21 +94,114 @@
       this.render();
     }
 
-    // result: analyze() の結果か null。info: { title, level }
+    // result: analyze() の結果か null。info: { title, level, levelLabel（定数をどこから取ったか） }
     setResult(result, info) {
       const same = this.result && result && this.result.total === result.total;
       this.result = result;
-      this.info.textContent = !result ? '② で譜面を読み込むと、ここに分析が出ます'
+      this.info.textContent = !result ? this.emptyText
         : `${info && info.title ? `${info.title}　` : ''}${result.total} ノーツ・${Math.round(result.dur)} 秒`;
       if (!same) { this.selected = null; this.hitIndex = 0; this.stopLoop(); this.stopGlow(); }
       else if (this.glowing) this.startGlow();
       this.level = info && info.level;
+      if (info && info.levelLabel) this.levelLabel = info.levelLabel;
       this.render();
     }
 
     setManual(ids) {
       this.manual = new Set(ids || []);
       this.renderList();
+    }
+
+    // タグのリクエストに入れるタグ（保存しておいた物を戻すとき）
+    setPicked(ids) {
+      this.picked = new Set(ids || []);
+      this.renderRequest();
+      this.renderList();
+      this.renderSelected();
+    }
+
+    // 公式のノーツの数（OTOGE DB）。notes: { total, tap, hold, slide, touch, break } か null。label: どの譜面の数か
+    setOfficial(notes, label) {
+      this.official = notes ? { notes, label: label || '' } : null;
+      this.renderCounts();
+    }
+
+    togglePick(id) {
+      if (this.picked.has(id)) this.picked.delete(id); else this.picked.add(id);
+      this.pickChanged();
+    }
+
+    pickChanged() {
+      if (this.actions.setPicked) this.actions.setPicked([...this.picked]);
+      this.renderRequest();
+      this.renderList();
+      this.renderSelected();
+    }
+
+    requestText() {
+      return this.result ? root.SimaiPageChart.requestText(this.result.tags, [...this.picked]) : '';
+    }
+
+    // ---- タグのリクエスト用 ----
+    // 選んだタグを、maiノーツの「タグをリクエスト」に貼れる文字にしてコピーする。送るのは自分で
+    renderRequest() {
+      const r = this.result;
+      this.requestBox.hidden = !r;
+      if (!r) { this.requestBox.replaceChildren(); return; }
+      const text = this.requestText();
+      this.requestOut = el('div', { class: 'simai-a-request-out', text: text || 'まだ選んでいません。一覧の □ を押すと選べます' });
+      const copy = () => {
+        const t = this.requestText();
+        if (!t) { this.requestOut.textContent = '選んだタグがありません'; return; }
+        const done = () => { this.requestOut.textContent = `${t}（コピーしました）`; };
+        const fallback = () => {
+          // コピーできないときは、文字を選んだ状態にして Ctrl+C を待つ
+          this.requestOut.textContent = t;
+          const sel = getSelection(), rg = document.createRange();
+          rg.selectNodeContents(this.requestOut); sel.removeAllRanges(); sel.addRange(rg);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fallback);
+        else fallback();
+      };
+      this.requestBox.replaceChildren(
+        el('div', { class: 'simai-a-between simai-p-row' }, [
+          el('b', { text: 'タグのリクエストに使う' }),
+          el('span', { class: 'simai-a-small', text: `${this.picked.size} 個を選択` }),
+        ]),
+        this.requestOut,
+        el('div', { class: 'simai-p-row' }, [
+          el('button', { text: '当たりを全部選ぶ', title: '自動で当たったタグと、手で付けたタグを全部選ぶ', onclick: () => { for (const t of r.tags) if (this.isHit(t)) this.picked.add(t.id); this.pickChanged(); } }),
+          el('button', { text: '選択を外す', onclick: () => { this.picked.clear(); this.pickChanged(); } }),
+          el('button', { class: 'simai-a-copy', text: 'コピー', title: '選んだタグの名前を「、」でつないでコピーする', onclick: copy }),
+        ]),
+        el('div', { class: 'simai-a-small', text: '当たりは目安です。譜面を見て、合っているものだけ選んでください。リクエストを送るのは、maiノーツの「タグをリクエスト」から自分で行います。' }),
+      );
+    }
+
+    // ---- ノーツの数を公式と見比べる ----
+    renderCounts() {
+      const r = this.result;
+      this.countBox.hidden = !r || !r.counts;
+      if (this.countBox.hidden) { this.countBox.replaceChildren(); return; }
+      const KINDS = [['total', '総数'], ['tap', 'TAP'], ['hold', 'HOLD'], ['slide', 'SLIDE'], ['touch', 'TOUCH'], ['break', 'BREAK']];
+      const off = this.official && this.official.notes;
+      const diffs = off ? KINDS.filter(([k]) => off[k] != null && off[k] !== r.counts[k]) : [];
+      const head = !off ? '公式の数は分かりません（OTOGE DB で曲が見つかったときに比べます）'
+        : diffs.length ? `公式と ${diffs.length} か所ちがいます。この simai は公式の譜面と違うかもしれません`
+          : '公式のノーツの数と全部合っています';
+      const cell = (k) => {
+        const mine = r.counts[k];
+        if (!off || off[k] == null) return el('td', { text: String(mine) });
+        const d = mine - off[k];
+        return el('td', { class: d ? 'simai-a-ng' : 'simai-a-ok', title: `公式 ${off[k]}`, text: d ? `${mine}（${d > 0 ? '+' : ''}${d}）` : String(mine) });
+      };
+      this.countBox.replaceChildren(
+        el('div', { class: `simai-a-small${diffs.length ? ' simai-a-ng' : ''}`, text: head, title: this.official ? this.official.label : '' }),
+        el('table', { class: 'simai-a-ctable' }, [
+          el('tr', {}, KINDS.map(([, n]) => el('th', { text: n }))),
+          el('tr', {}, KINDS.map(([k]) => cell(k))),
+        ]),
+      );
     }
 
     setMessage(text) {
@@ -112,7 +218,9 @@
 
     render() {
       this.renderRadar();
+      this.renderCounts();
       this.renderDensity();
+      this.renderRequest();
       this.renderFilters();
       this.renderSelected();
       this.renderList();
@@ -152,7 +260,7 @@
           el('div', { class: 'simai-a-big' }, [String(hit), el('span', { class: 'simai-a-small', text: ` / ${r.tags.length}` })]),
         ]),
         el('div', {}, [
-          el('div', { class: 'simai-a-label', text: '譜面定数（OTOGE DB）' }),
+          el('div', { class: 'simai-a-label', text: this.levelLabel }),
           el('div', { class: 'simai-a-big', text: this.level ? String(this.level) : '—' }),
         ]),
         el('div', {}, [
@@ -170,7 +278,7 @@
       this.ticks = el('div', { class: 'simai-a-ticks' });
       this.head = el('div', { class: 'simai-a-head' }, [el('span', { class: 'simai-a-head-t' })]);
       this.head.hidden = true;
-      this.track = el('div', { class: 'simai-a-track', title: '押す・ドラッグすると、その秒へ動画を動かす' }, [this.ticks, this.density, this.head]);
+      this.track = el('div', { class: `simai-a-track${this.canSeek ? '' : ' simai-a-noseek'}`, title: this.canSeek ? this.seekHint : '1 秒ごとのノーツ数' }, [this.ticks, this.density, this.head]);
       this.track.addEventListener('pointerdown', (ev) => this.onScrub(ev));
       const dot = (cls, text) => el('span', {}, [el('span', { class: `simai-a-dot ${cls}` }), text]);
       const legend = el('div', { class: 'simai-a-plegend' }, [
@@ -193,6 +301,7 @@
         this.rateBtn,
         this.clock,
       ]);
+      this.controls.hidden = !this.video; // 動画がないページでは、再生の操作はそのページの物を使う
       this.player = el('div', { class: 'simai-a-player' }, [this.track, legend, this.controls]);
     }
 
@@ -256,7 +365,7 @@
     // 押した所へ。そのままドラッグすると指についていく（動画を動かすのはコマごとに 1 回まで）
     onScrub(ev) {
       const r = this.result;
-      if (!r || !r.density.length || ev.button !== 0) return;
+      if (!this.canSeek || !r || !r.density.length || ev.button !== 0) return;
       ev.preventDefault();
       try { this.track.setPointerCapture(ev.pointerId); } catch (e) { /* 取れなくても動く */ }
       let pending = null, raf = 0;
@@ -298,6 +407,7 @@
 
     renderNow() {
       const r = this.result, now = this.now;
+      if (!this.video) return; // 動画がないので、いまの場所の線は出さない
       this.playBtn.textContent = now && now.playing ? '❚❚' : '▶';
       this.rateBtn.textContent = `${now && now.rate ? now.rate : 1}x`;
       if (!r || !r.density.length) return;
@@ -336,7 +446,8 @@
     }
 
     goTo(h) {
-      this.actions.seek(h.t0);
+      if (!this.canSeek) return;
+      this.actions.seek(h.t0, undefined, h);
       if (this.looping) this.actions.loop(h);
     }
 
@@ -395,12 +506,20 @@
         ]),
         t.note ? el('div', { class: 'simai-a-small', text: t.note }) : null,
         hits.length ? el('div', { class: 'simai-a-chips' }, chips) : null,
-        hits.length ? el('div', { class: 'simai-p-row' }, [
-          loopBtn, glowBtn,
+        hits.length && this.canSeek ? el('div', { class: 'simai-p-row' }, [
+          this.video ? loopBtn : null, this.video ? glowBtn : null,
           el('button', { text: '前', onclick: () => this.move(-1) }),
           el('button', { text: '次', onclick: () => this.move(1) }),
-        ]) : null,
-        t.mode === 'manual' ? el('div', { class: 'simai-p-row' }, [el('button', { text: this.manual.has(t.id) ? 'このタグを外す' : 'このタグを付ける', onclick: () => this.toggleManual(t.id) })]) : null,
+        ].filter(Boolean)) : null,
+        el('div', { class: 'simai-p-row' }, [
+          t.mode === 'manual' ? el('button', { text: this.manual.has(t.id) ? 'このタグを外す' : 'このタグを付ける', onclick: () => this.toggleManual(t.id) }) : null,
+          el('button', {
+            class: this.picked.has(t.id) ? 'simai-a-picked-btn' : '',
+            text: this.picked.has(t.id) ? '☑ リクエストに入れた' : '☐ リクエストに入れる',
+            title: 'タグのリクエスト用の文字に、このタグを入れる / 外す',
+            onclick: () => this.togglePick(t.id),
+          }),
+        ].filter(Boolean)),
         !hits.length && !whole && t.mode !== 'manual' ? el('div', { class: 'simai-a-small', text: 'この譜面では見つかりませんでした' }) : null,
         hits.length && hits.length < t.min ? el('div', { class: 'simai-a-small', text: `${t.min} か所以上で当たりにしています` }) : null,
       ].filter(Boolean));
@@ -412,6 +531,15 @@
       this.renderSelected();
       this.renderRadar();
       this.renderList();
+    }
+
+    // 一覧の行・灰色のチップの頭に付ける □ / ☑。押すとリクエストに入れる / 外す（行を選ぶのとは別）
+    pickBox(t) {
+      const on = this.picked.has(t.id);
+      return el('span', {
+        class: `simai-a-pick${on ? ' simai-a-on' : ''}`, text: on ? '☑' : '☐', title: on ? 'リクエストから外す' : 'リクエストに入れる',
+        onclick: (ev) => { ev.stopPropagation(); this.togglePick(t.id); },
+      });
     }
 
     renderList() {
@@ -436,16 +564,16 @@
             })()
               : [el('span', { class: 'simai-a-small', text: '全体' })];
           kids.push(el('div', { class: `simai-a-row${this.selected === t.id ? ' simai-a-on' : ''}`, onclick: () => this.select(t.id), title: t.note || '' }, [
-            el('span', {}, [el('span', { class: `simai-a-m simai-a-${t.mode}`, text: MARK[t.mode], title: MARK_TITLE[t.mode] }), t.name]),
+            el('span', {}, [this.pickBox(t), el('span', { class: `simai-a-m simai-a-${t.mode}`, text: MARK[t.mode], title: MARK_TITLE[t.mode] }), t.name]),
             el('span', { class: 'simai-a-right' }, right),
           ]));
         }
         if (rest.length && this.filter !== 'hit') {
           kids.push(el('div', { class: 'simai-a-rest' }, rest.map((t) => el('button', {
-            class: `simai-a-chip simai-a-off${t.mode === 'manual' ? ' simai-a-dashed' : ''}${this.selected === t.id ? ' simai-a-on' : ''}`,
+            class: `simai-a-chip simai-a-off${t.mode === 'manual' ? ' simai-a-dashed' : ''}${this.selected === t.id ? ' simai-a-on' : ''}${this.picked.has(t.id) ? ' simai-a-picked' : ''}`,
             title: t.mode === 'manual' ? '押して選ぶと、手で付けられます' : t.hits.length ? `${t.hits.length} か所あるが、${t.min} か所未満なので当たりにしていません` : (t.note || 'この譜面では見つかりませんでした'),
             onclick: () => this.select(t.id),
-          }, [el('span', { class: `simai-a-m simai-a-${t.mode}`, text: MARK[t.mode] }), t.name]))));
+          }, [this.pickBox(t), el('span', { class: `simai-a-m simai-a-${t.mode}`, text: MARK[t.mode] }), t.name]))));
         }
       }
       this.list.replaceChildren(...kids);
